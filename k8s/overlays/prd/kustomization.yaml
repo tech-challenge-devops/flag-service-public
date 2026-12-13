@@ -1,0 +1,33 @@
+# Ambiente prd: só o que muda em relação a ../../base (conta, role IRSA, filas, hosts e tag da imagem).
+# ATENÇÃO: os hosts do banco/Redis abaixo seguem o padrão do dev; o sufixo gerado pela AWS
+# deve ser conferido no output do terraform do ambiente (ou sobrescrito por K8S_CONFIG_ENV).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: flag
+resources:
+  - ../../base
+images:
+  - name: <ACCOUNT_ID>.dkr.ecr.us-east-1.amazonaws.com/flag-service
+    newName: <ACCOUNT_ID>.dkr.ecr.us-east-1.amazonaws.com/flag-service
+    newTag: latest # o workflow troca pela tag informada
+patches:
+  - target:
+      kind: ServiceAccount
+      name: flag-service
+    patch: |-
+      apiVersion: v1
+      kind: ServiceAccount
+      metadata:
+        name: flag-service
+        annotations:
+          eks.amazonaws.com/role-arn: arn:aws:iam::<ACCOUNT_ID>:role/togglemaster-prd-flag-service
+  - target:
+      kind: ConfigMap
+      name: flag-service-config
+    patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: flag-service-config
+      data:
+          DB_HOST: "tech-challenge-eks-prd-flag.cmraac0kqixc.us-east-1.rds.amazonaws.com"
